@@ -916,12 +916,8 @@ with sources_tab:
                "link": True, "linkedin_ext": cfg.get("linkedin_external", {}).get("enabled", True), "contact": True}
     prefixes = {"linkedin_alert": "LinkedIn", "indeed": "Indeed", "getonbrd": "Get on Board",
                 "greenhouse": "greenhouse", "lever": "lever", "computrabajo": "Computrabajo", "bumeran": "Bumeran",
-<<<<<<< HEAD
-                "himalayas": "Remotos", "remotive": "Remotos", "jobicy": "Remotos", "link": "Link", "linkedin_ext": "LinkedIn externo",
-                "contact": "Te escribieron"}
-=======
-                "startupsargentina": "Startups Argentina", "himalayas": "Remotos", "remotive": "Remotos", "jobicy": "Remotos", "link": "Link", "linkedin_ext": "LinkedIn externo"}
->>>>>>> origin/1-startups-argentina
+                "startupsargentina": "Startups Argentina", "himalayas": "Remotos", "remotive": "Remotos", "jobicy": "Remotos",
+                "link": "Link", "linkedin_ext": "LinkedIn externo", "contact": "Te escribieron"}
     rows = []
     for key, (name, how, apply_how) in radar.SOURCES.items():
         problems = [e for e in errors if e.startswith(prefixes[key])]
