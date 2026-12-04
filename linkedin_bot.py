@@ -69,6 +69,10 @@ def visit(job: dict, cfg: dict) -> dict:
         context = p.chromium.launch_persistent_context(str(agent.EDGE_PROFILE), channel="msedge",
                                                        headless=bool(s["headless"]), viewport={"width": 1280, "height": 900})
         try:
+            # Without LinkedIn's session cookie the job page is the logged-out version, which has no apply
+            # button: that used to be logged as «unknown» and the offer was never checked again.
+            if not any(c["name"] == "li_at" for c in context.cookies("https://www.linkedin.com")):
+                return {"kind": "login", "url": "", "detail": "LinkedIn pide iniciar sesión en el Edge del agente"}
             page = context.pages[0] if context.pages else context.new_page()
             page.goto(job["url"], wait_until="domcontentloaded", timeout=60000)
             page.wait_for_timeout(int(s["load_wait_seconds"]) * 1000)

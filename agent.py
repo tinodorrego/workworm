@@ -387,13 +387,23 @@ def mcp_config(cfg: dict) -> Path:
 
 
 def close_agent_edge() -> None:
-    """Kill any Edge left running on the agent's profile; the user's own Edge is untouched."""
+    """Kill any Edge left running on the agent's profile; the user's own Edge is untouched.
+
+    Also forgets that Edge's last session: it is killed, not closed, so on the next start it would bring back
+    every tab of the previous one, and each start added more (that was how 50 tabs piled up)."""
+    import shutil
     import subprocess
     script = ("Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
               f"Where-Object {{ $_.CommandLine -like '*{radar.ROOT.name}*edge-profile*' }} | "
               "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
     subprocess.run(["powershell.exe", "-NoProfile", "-Command", script], capture_output=True,
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    sessions = EDGE_PROFILE / "Default" / "Sessions"
+    for _ in range(5):  # Edge may take a moment to release the files after being killed
+        shutil.rmtree(sessions, ignore_errors=True)
+        if not sessions.exists():
+            break
+        time.sleep(1)
 
 
 LOGIN_PAGES = ("https://secure.indeed.com/auth", "https://www.getonbrd.com/login",
@@ -403,6 +413,7 @@ LOGIN_PAGES = ("https://secure.indeed.com/auth", "https://www.getonbrd.com/login
 def open_agent_edge(urls: tuple[str, ...] = LOGIN_PAGES) -> None:
     """Open the agent's Edge profile so the user can sign in once (Indeed, Get on Board...)."""
     import subprocess
+    close_agent_edge()  # start clean instead of adding tabs to a window that is already open
     EDGE_PROFILE.mkdir(parents=True, exist_ok=True)
     edge = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft/Edge/Application/msedge.exe"
     subprocess.Popen([str(edge), f"--user-data-dir={EDGE_PROFILE}", "--no-first-run", *urls])
@@ -820,6 +831,8 @@ def retry_after_account(job_id: int) -> None:
         db.execute("UPDATE applications SET note='', updated_at=? WHERE job_id=?", (now(), job_id))
         db.execute("UPDATE events SET kind='login_required_done' WHERE job_id=? AND kind='login_required'", (job_id,))
         log_event(db, job_id, "status", "Cuenta lista: vuelve a la cola para postular")
+    if not running():
+        close_agent_edge()
 
 
 def resolve_form(job_id: int, answers: str, cfg: dict, remember: bool) -> None:
@@ -904,6 +917,8 @@ def mark_applied_manually(job_id: int) -> None:
                    (job_id, "", "", "", "sent", "manual", now(), now(), now()))
         db.execute("UPDATE jobs SET status='applied', updated_at=? WHERE id=?", (now(), job_id))
         log_event(db, job_id, "applied", "Te postulaste vos: el agente sigue la conversación pero no responde")
+    if not running():
+        close_agent_edge()  # the form the agent left ready for you is done: don't leave its tab open
 
 
 def muted_contact(cfg: dict, sender: str, company: str) -> str:
@@ -1180,7 +1195,14 @@ def track(service, cfg: dict, report: dict) -> None:
             for t in known_threads(db, app["id"], app["thread_id"]):
                 thread_owner[t] = app
     for thread_id, app in thread_owner.items():
-        data = service.users().threads().get(userId="me", id=thread_id, format="full").execute()
+        try:
+            data = service.users().threads().get(userId="me", id=thread_id, format="full").execute()
+        except Exception as exc:
+            # A thread deleted from Gmail answers 404. Skip it: before, it aborted the whole mail check
+            # every cycle, so no recruiter reply was being read.
+            if getattr(getattr(exc, "resp", None), "status", None) == 404:
+                continue
+            raise
         for message in data.get("messages", []):
             if message["id"] not in seen:
                 pending.append((app, message))
@@ -1401,6 +1423,24 @@ def start_cycle(force_collect: bool = True) -> None:
     args = [sys.executable, str(radar.ROOT / "update.py")] + (["--collect"] if force_collect else [])
     subprocess.Popen(args, cwd=str(radar.ROOT), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
                      | getattr(subprocess, "DETACHED_PROCESS", 0), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+OFF_FLAG = radar.ROOT / "data" / "apagado"
+
+
+def shutdown(dashboard_pid: int) -> None:
+    """«Apagar» button: stop the cycle and the agent's Edge, then the dashboard server itself (a couple of seconds
+    later, so the goodbye page can render). Leaves data/apagado so neither the scheduled tasks nor the dashboard's
+    safety net start anything again; abrir_tablero.ps1 (the shortcut) removes it."""
+    import subprocess
+    OFF_FLAG.parent.mkdir(exist_ok=True)
+    OFF_FLAG.write_text(now(), encoding="utf-8")
+    if running():
+        stop_cycle()
+    close_agent_edge()
+    subprocess.Popen(["powershell.exe", "-NoProfile", "-Command",
+                      f"Start-Sleep -Seconds 2; Stop-Process -Id {int(dashboard_pid)} -Force -ErrorAction SilentlyContinue"],
+                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))  # DETACHED_PROCESS stops powershell
 
 
 def run(force_collect: bool = False) -> dict:

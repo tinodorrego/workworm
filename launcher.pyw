@@ -1,4 +1,7 @@
-"""Windowless launcher for Task Scheduler: `pythonw launcher.pyw board|agent`. Output goes to data/<mode>.log."""
+"""Windowless launcher for Task Scheduler: `pythonw launcher.pyw board|agent`. Output goes to data/<mode>.log.
+
+Does nothing while WorkWorm is turned off (data/apagado, left by the dashboard's «Apagar» button); the shortcut
+(abrir_tablero.ps1) turns it back on."""
 
 import subprocess
 import sys
@@ -12,6 +15,8 @@ COMMANDS = {
     "agent": [str(PYTHON), "update.py"],
 }
 
+if (ROOT / "data" / "apagado").exists():
+    sys.exit(0)
 mode = sys.argv[1] if len(sys.argv) > 1 else "agent"
 (ROOT / "data").mkdir(exist_ok=True)
 with open(ROOT / "data" / f"{mode}.log", "a", encoding="utf-8") as log:

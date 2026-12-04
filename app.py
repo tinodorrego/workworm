@@ -297,6 +297,20 @@ def control_panel():
 
 control_panel()
 
+_, off_col = st.columns([6.6, 1.8])
+if off_col.button("⏻ APAGAR", width="stretch", key="shutdown",
+                  help="Apaga todo: el agente, su navegador y este tablero. No se borra nada; "
+                       "para volver a prenderlo tocá el acceso directo de WorkWorm."):
+    import os
+
+    import streamlit.components.v1 as components
+    agent.shutdown(os.getpid())
+    st.markdown("<div class='hero'><div class='hero-sub'>WORKWORM APAGADO</div>"
+                "<div class='hero-pred'>Ya podés cerrar esta pestaña. Para prenderlo de nuevo, "
+                "tocá el acceso directo de WorkWorm.</div></div>", unsafe_allow_html=True)
+    components.html("<script>setTimeout(() => { try { window.top.close(); } catch (e) {} }, 800);</script>", height=0)
+    st.stop()
+
 
 @st.cache_data(ttl=300, show_spinner=False)
 def gmail_expired() -> list[str]:

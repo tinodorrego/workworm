@@ -72,6 +72,8 @@ powershell -ExecutionPolicy Bypass -File .\install_task.ps1
 
 También se puede desde el tablero: si las tareas faltan, están deshabilitadas o apuntan a otra carpeta (por ejemplo, porque moviste el proyecto), arriba aparece un aviso con el botón **Instalar tareas**. Mientras tanto el agente solo corre cuando tocás **Revisar ahora**.
 
+El botón **Apagar** del tablero frena todo: el ciclo en curso, el Edge del agente y el tablero mismo. Mientras está apagado, las tareas de Windows no arrancan nada. Para prenderlo de nuevo, abrí `abrir_tablero.ps1` (el acceso directo) o `start.ps1`.
+
 ## Conectar Gmail
 
 1. En [Google Cloud Console](https://console.cloud.google.com/), creá un proyecto y habilitá **Gmail API**.

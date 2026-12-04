@@ -2,6 +2,9 @@
 $root = $PSScriptRoot
 $url = 'http://127.0.0.1:8501'
 
+# Si se apago desde el boton «Apagar» del tablero, el acceso directo lo vuelve a prender.
+Remove-Item -LiteralPath "$root\data\apagado" -ErrorAction SilentlyContinue
+
 function Test-Tablero {
     try { $c = New-Object Net.Sockets.TcpClient; $c.Connect('127.0.0.1', 8501); $c.Close(); return $true } catch { return $false }
 }
